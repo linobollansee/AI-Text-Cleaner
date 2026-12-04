@@ -1,209 +1,293 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>AI Text Cleaner</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
-    h2 { margin-bottom: 0.25rem; }
-    .subtitle { color: #555; margin-top: 0; margin-bottom: 1rem; font-size: 15px; }
-    details { background: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; padding: 10px 14px; margin-bottom: 1rem; font-size: 14px; }
-    summary { cursor: pointer; font-weight: 600; }
-    details ul { margin: 8px 0 4px 0; padding-left: 20px; }
-    textarea { width: 100%; height: 220px; padding: 10px; box-sizing: border-box; font-size: 15px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; }
-    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    button { padding: 10px 18px; font-size: 15px; cursor: pointer; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
-    button.primary { background: #111; color: #fff; border-color: #111; }
-    label.toggle { font-size: 14px; color: #444; display: flex; align-items: center; gap: 6px; cursor: pointer; margin-left: auto; }
-    #status { color: #198754; font-weight: 600; }
-    #report { margin-top: 1.25rem; padding: 14px; background: #f1f8f5; border: 1px solid #badbcc; border-radius: 6px; display: none; font-size: 14px; }
-    #report h3 { margin: 0 0 8px 0; font-size: 15px; color: #0f5132; }
-    #report ul { margin: 0; padding-left: 20px; }
-    #report ul ul { margin-top: 4px; margin-bottom: 4px; color: #146c43; }
-    code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Text Cleaner</title>
+
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 720px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            line-height: 1.5;
+            color: #222;
+        }
+
+        h2 {
+            margin-bottom: 1rem;
+        }
+
+        textarea {
+            width: 100%;
+            height: 450px;
+            padding: 12px;
+            box-sizing: border-box;
+            font: inherit;
+            font-size: 15px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            resize: vertical;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 18px;
+            font-size: 15px;
+            cursor: pointer;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            background: #fff;
+        }
+
+        button.primary {
+            background: #111;
+            color: #fff;
+            border-color: #111;
+        }
+
+        #status {
+            color: #198754;
+            font-weight: 600;
+        }
+
+        #report {
+            display: none;
+            margin-top: 1.25rem;
+            padding: 14px;
+            background: #f1f8f5;
+            border: 1px solid #badbcc;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        #report h3 {
+            margin: 0 0 8px;
+            font-size: 15px;
+            color: #0f5132;
+        }
+
+        #report ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        #report ul ul {
+            margin: 4px 0;
+            color: #146c43;
+        }
+
+        code {
+            background: rgba(0, 0, 0, 0.06);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+    </style>
 </head>
+
 <body>
 
-  <h2>AI Text Cleaner</h2>
-  <p class="subtitle">Normalizes punctuation, then strips every character not explicitly on the safe allowlist.</p>
+    <h2>AI Text Cleaner</h2>
 
-  <details>
-    <summary>How does the allowlist cleaner work?</summary>
-    <ul>
-      <li><strong>Step 1 — Rescue &amp; Normalize:</strong> Converts em/en-dashes (<code>— –</code>) into commas, straightens curly quotes (<code>“ ” ‘ ’</code>), expands ellipses (<code>…</code>), turns Unicode bullets/arrows into ASCII (<code>-</code>, <code>-&gt;</code>), and normalizes non-breaking/exotic spaces into regular spaces.</li>
-      <li><strong>Step 2 — Strict Allowlist Purge:</strong> Deletes <em>everything else</em> that isn't standard keyboard ASCII (<code>A-Z</code>, <code>0-9</code>, standard punctuation, spaces, and newlines), and logs the exact stripped characters and their Unicode hex codes.</li>
-      <li><strong>Step 3 — Whitespace Polish:</strong> Fixes spacing around converted commas, collapses double spaces, and trims excessive blank lines.</li>
-    </ul>
-  </details>
+    <textarea
+        id="box"
+        placeholder="Paste your AI-generated text here..."
+    ></textarea>
 
-  <textarea id="box" placeholder="Paste your AI-generated text here..."></textarea>
-  
-  <div class="controls">
-    <button class="primary" onclick="cleanText()">Clean Text</button>
-    <button onclick="copyText()">Copy Result</button>
-    <span id="status"></span>
-    <label class="toggle" title="Keep international letters like ä, ö, ü, ß, é, ñ">
-      <input type="checkbox" id="allowAccents" checked>
-      Allow accented letters (ä, é, ß)
-    </label>
-  </div>
+    <div class="controls">
+        <button class="primary" onclick="cleanText()">Clean Text</button>
+        <button onclick="copyText()">Copy Result</button>
+        <span id="status" aria-live="polite"></span>
+    </div>
 
-  <div id="report">
-    <h3 id="report-title"></h3>
-    <ul id="report-list"></ul>
-  </div>
+    <div id="report" aria-live="polite">
+        <h3 id="report-title"></h3>
+        <ul id="report-list"></ul>
+    </div>
 
-  <script>
-    function cleanText() {
-      const box = document.getElementById('box');
-      const allowAccents = document.getElementById('allowAccents').checked;
-      let text = box.value;
-      const results = [];
+    <script>
+        const box = document.getElementById('box');
+        const status = document.getElementById('status');
+        const report = document.getElementById('report');
+        const reportTitle = document.getElementById('report-title');
+        const reportList = document.getElementById('report-list');
 
-      function applyRule(regex, replacement, label) {
-        const matches = text.match(regex);
-        if (matches && matches.length > 0) {
-          results.push({ label, count: matches.length });
-          text = text.replace(regex, replacement);
-        }
-      }
+        function cleanText() {
+            let text = box.value;
+            const results = [];
 
-      // =========================================================
-      // STAGE 1: RESCUE & NORMALIZE USEFUL CHARACTERS
-      // =========================================================
+            function applyRule(regex, replacement, label) {
+                const matches = text.match(regex);
 
-      applyRule(/\r\n|[\r\u0085\u2028\u2029]/g, '\n', 'Line endings normalized');
-      applyRule(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ', 'Tabs & special spaces converted to standard spaces');
-      applyRule(/[\u2018\u2019\u201A\u201B\u2032\u2039\u203A]/g, "'", 'Curly single quotes straightened');
-      applyRule(/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g, '"', 'Curly double quotes straightened');
-      applyRule(/[ \t]*[\u2012\u2013\u2014\u2015][ \t]*/g, ', ', 'Em/en-dashes replaced with commas');
-      applyRule(/[\u2010\u2011\u2212]/g, '-', 'Special hyphens/minus signs normalized');
-      applyRule(/\u2026/g, '...', 'Ellipsis symbols (…) expanded');
-      applyRule(/[\u2022\u2023\u25E6\u2043\u2219\u25AA\u25CF]/g, '-', 'Unicode bullets converted to hyphens');
-      applyRule(/[\u2192\u2794\u279C\u27A1]/g, '->', 'Unicode arrows converted to ASCII');
+                if (!matches) return;
 
-      // =========================================================
-      // STAGE 2: STRICT ALLOWLIST PURGE WITH EXACT CHARACTER LOGGING
-      // =========================================================
+                results.push({
+                    label,
+                    count: matches.length
+                });
 
-      text = text.normalize('NFC');
+                text = text.replace(regex, replacement);
+            }
 
-      const allowlistRegex = allowAccents
-        ? /[^\x20-\x7E\n\p{L}]/gu
-        : /[^\x20-\x7E\n]/g;
+            const normalizationRules = [
+                [/\r\n|[\r\u0085\u2028\u2029]/g, '\n', 'Line endings normalized'],
+                [/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ', 'Tabs and special spaces normalized'],
+                [/[\u2018\u2019\u201A\u201B\u2032\u2039\u203A]/g, "'", 'Curly single quotes straightened'],
+                [/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g, '"', 'Curly double quotes straightened'],
+                [/[ \t]*[\u2012\u2013\u2014\u2015][ \t]*/g, ', ', 'Em/en-dashes replaced with commas'],
+                [/[\u2010\u2011\u2212]/g, '-', 'Special hyphens normalized'],
+                [/\u2026/g, '...', 'Ellipses expanded'],
+                [/[\u2022\u2023\u25E6\u2043\u2219\u25AA\u25CF]/g, '-', 'Unicode bullets converted'],
+                [/[\u2192\u2794\u279C\u27A1]/g, '->', 'Unicode arrows converted']
+            ];
 
-      // Segment text into visual graphemes so compound emojis stay together
-      const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
-      const strippedMap = new Map();
-      let strippedCount = 0;
-      let cleanedOutput = '';
+            normalizationRules.forEach(rule => {
+                applyRule(...rule);
+            });
 
-      for (const { segment } of segmenter.segment(text)) {
-        // Test if the grapheme contains any non-allowlisted character
-        allowlistRegex.lastIndex = 0;
-        if (allowlistRegex.test(segment)) {
-          strippedCount++;
-          strippedMap.set(segment, (strippedMap.get(segment) || 0) + 1);
-        } else {
-          cleanedOutput += segment;
-        }
-      }
+            text = text.normalize('NFC');
 
-      text = cleanedOutput;
+            const allowlistRegex = /[^\x20-\x7E\n\p{L}]/gu;
+            const segmenter = new Intl.Segmenter('en', {
+                granularity: 'grapheme'
+            });
 
-      if (strippedCount > 0) {
-        const details = [];
-        for (const [char, count] of strippedMap.entries()) {
-          details.push({ display: formatCharLabel(char), count });
-        }
-        results.push({
-          label: 'Non-allowlisted characters stripped',
-          count: strippedCount,
-          details
-        });
-      }
+            const strippedMap = new Map();
+            let strippedCount = 0;
+            let cleanedOutput = '';
 
-      // =========================================================
-      // STAGE 3: WHITESPACE & PUNCTUATION POLISH
-      // =========================================================
+            for (const { segment } of segmenter.segment(text)) {
+                allowlistRegex.lastIndex = 0;
 
-      applyRule(/ ,/g, ',', 'Stray spaces before commas fixed');
-      applyRule(/,{2,}/g, ',', 'Duplicate commas collapsed');
-      applyRule(/ {2,}/g, ' ', 'Multiple consecutive spaces collapsed');
-      applyRule(/ +\n/g, '\n', 'Trailing spaces before newlines removed');
-      applyRule(/\n{3,}/g, '\n\n', 'Excessive blank lines trimmed');
+                if (allowlistRegex.test(segment)) {
+                    strippedCount++;
+                    strippedMap.set(
+                        segment,
+                        (strippedMap.get(segment) || 0) + 1
+                    );
+                } else {
+                    cleanedOutput += segment;
+                }
+            }
 
-      box.value = text.trim();
-      showStatus('Cleaned!');
-      renderReport(results);
-    }
+            text = cleanedOutput;
 
-    // Formats each stripped character into a readable label + Unicode hex code
-    function formatCharLabel(char) {
-      const codePoints = Array.from(char)
-        .map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
-        .join(' ');
+            if (strippedCount) {
+                results.push({
+                    label: 'Non-allowlisted characters stripped',
+                    count: strippedCount,
+                    details: Array.from(strippedMap, ([char, count]) => ({
+                        display: formatCharLabel(char),
+                        count
+                    }))
+                });
+            }
 
-      // Check if the character is invisible/control/format/combining mark
-      const isInvisible = /^[\p{C}\p{Z}\p{M}]+$/u.test(char);
+            const whitespaceRules = [
+                [/ ,/g, ',', 'Stray spaces before commas fixed'],
+                [/, {2,}/g, ',', 'Duplicate commas collapsed'],
+                [/ {2,}/g, ' ', 'Multiple consecutive spaces collapsed'],
+                [/ +\n/g, '\n', 'Trailing spaces before newlines removed'],
+                [/^[ \t]+/gm, '', 'Leading spaces and tabs removed'],
+                [/\n{3,}/g, '\n\n', 'Excessive blank lines trimmed']
+            ];
 
-      if (isInvisible) {
-        return `[invisible] (${codePoints})`;
-      }
-      return `${char} (${codePoints})`;
-    }
+            whitespaceRules.forEach(rule => {
+                applyRule(...rule);
+            });
 
-    function renderReport(results) {
-      const reportBox = document.getElementById('report');
-      const title = document.getElementById('report-title');
-      const list = document.getElementById('report-list');
+            box.value = text.trim();
 
-      list.innerHTML = '';
-      reportBox.style.display = 'block';
-
-      if (results.length === 0) {
-        title.textContent = 'No artifacts found — your text is already clean!';
-        return;
-      }
-
-      const total = results.reduce((sum, item) => sum + item.count, 0);
-      title.textContent = `Cleaned ${total} artifact${total === 1 ? '' : 's'} in total:`;
-
-      results.forEach(item => {
-        const li = document.createElement('li');
-        li.textContent = `${item.label}: ${item.count}`;
-
-        // Render nested breakdown of exact stripped characters if present
-        if (item.details && item.details.length > 0) {
-          const subUl = document.createElement('ul');
-          item.details.forEach(detail => {
-            const subLi = document.createElement('li');
-            const code = document.createElement('code');
-            code.textContent = detail.display;
-            subLi.appendChild(code);
-            subLi.appendChild(document.createTextNode(` × ${detail.count}`));
-            subUl.appendChild(subLi);
-          });
-          li.appendChild(subUl);
+            showStatus('Cleaned!');
+            renderReport(results);
         }
 
-        list.appendChild(li);
-      });
-    }
+        function formatCharLabel(char) {
+            const codePoints = Array.from(char, c =>
+                'U+' + c.codePointAt(0)
+                    .toString(16)
+                    .toUpperCase()
+                    .padStart(4, '0')
+            ).join(' ');
 
-    function copyText() {
-      const box = document.getElementById('box');
-      navigator.clipboard.writeText(box.value);
-      showStatus('Copied to clipboard!');
-    }
+            const invisible = /^[\p{C}\p{Z}\p{M}]+$/u.test(char);
 
-    function showStatus(msg) {
-      const status = document.getElementById('status');
-      status.textContent = msg;
-      setTimeout(() => status.textContent = '', 2000);
-    }
-  </script>
+            return invisible
+                ? `[invisible] (${codePoints})`
+                : `${char} (${codePoints})`;
+        }
+
+        function renderReport(results) {
+            reportList.replaceChildren();
+            report.style.display = 'block';
+
+            if (!results.length) {
+                reportTitle.textContent =
+                    'No artifacts found — your text is already clean!';
+                return;
+            }
+
+            const total = results.reduce(
+                (sum, item) => sum + item.count,
+                0
+            );
+
+            reportTitle.textContent =
+                `Cleaned ${total} artifact${total === 1 ? '' : 's'} in total:`;
+
+            results.forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = `${item.label}: ${item.count}`;
+
+                if (item.details?.length) {
+                    const subList = document.createElement('ul');
+
+                    item.details.forEach(detail => {
+                        const subItem = document.createElement('li');
+                        const code = document.createElement('code');
+
+                        code.textContent = detail.display;
+                        subItem.append(
+                            code,
+                            document.createTextNode(` × ${detail.count}`)
+                        );
+
+                        subList.appendChild(subItem);
+                    });
+
+                    li.appendChild(subList);
+                }
+
+                reportList.appendChild(li);
+            });
+        }
+
+        async function copyText() {
+            try {
+                await navigator.clipboard.writeText(box.value);
+                showStatus('Copied to clipboard!');
+            } catch {
+                showStatus('Copy failed. Please copy manually.');
+            }
+        }
+
+        function showStatus(message) {
+            status.textContent = message;
+
+            setTimeout(() => {
+                status.textContent = '';
+            }, 2000);
+        }
+    </script>
 
 </body>
 </html>
