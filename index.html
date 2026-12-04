@@ -11,36 +11,42 @@
     summary { cursor: pointer; font-weight: 600; }
     details ul { margin: 8px 0 4px 0; padding-left: 20px; }
     textarea { width: 100%; height: 220px; padding: 10px; box-sizing: border-box; font-size: 15px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; }
-    button { padding: 10px 18px; font-size: 15px; cursor: pointer; margin-right: 8px; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
+    .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    button { padding: 10px 18px; font-size: 15px; cursor: pointer; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
     button.primary { background: #111; color: #fff; border-color: #111; }
-    #status { color: #198754; font-weight: 600; margin-left: 8px; }
+    label.toggle { font-size: 14px; color: #444; display: flex; align-items: center; gap: 6px; cursor: pointer; margin-left: auto; }
+    #status { color: #198754; font-weight: 600; }
     #report { margin-top: 1.25rem; padding: 14px; background: #f1f8f5; border: 1px solid #badbcc; border-radius: 6px; display: none; font-size: 14px; }
     #report h3 { margin: 0 0 8px 0; font-size: 15px; color: #0f5132; }
     #report ul { margin: 0; padding-left: 20px; }
+    #report ul ul { margin-top: 4px; margin-bottom: 4px; color: #146c43; }
+    code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
   </style>
 </head>
 <body>
 
   <h2>AI Text Cleaner</h2>
-  <p class="subtitle">Paste AI-generated text below to strip hidden tracking characters, emojis, and smart punctuation.</p>
+  <p class="subtitle">Normalizes punctuation, then strips every character not explicitly on the safe allowlist.</p>
 
   <details>
-    <summary>What does this cleaner fix?</summary>
+    <summary>How does the allowlist cleaner work?</summary>
     <ul>
-      <li><strong>Invisible Unicode characters:</strong> Removes zero-width spaces, word joiners, soft hyphens, and byte-order marks (BOMs).</li>
-      <li><strong>Special spaces &amp; tabs:</strong> Converts tab characters, non-breaking spaces, and unusual Unicode spaces into standard spaces.</li>
-      <li><strong>Smart quotes &amp; punctuation:</strong> Replaces curly quotes (<code>“ ” ‘ ’</code>) and ellipsis symbols (<code>…</code>) with plain ASCII characters, and replaces em/en-dashes (<code>— –</code>) with commas (<code>,</code>).</li>
-      <li><strong>Emojis:</strong> Automatically strips emojis, pictographs, and variation selectors.</li>
-      <li><strong>Extra whitespace:</strong> Collapses multiple consecutive spaces and excessive blank lines.</li>
+      <li><strong>Step 1 — Rescue &amp; Normalize:</strong> Converts em/en-dashes (<code>— –</code>) into commas, straightens curly quotes (<code>“ ” ‘ ’</code>), expands ellipses (<code>…</code>), turns Unicode bullets/arrows into ASCII (<code>-</code>, <code>-&gt;</code>), and normalizes non-breaking/exotic spaces into regular spaces.</li>
+      <li><strong>Step 2 — Strict Allowlist Purge:</strong> Deletes <em>everything else</em> that isn't standard keyboard ASCII (<code>A-Z</code>, <code>0-9</code>, standard punctuation, spaces, and newlines), and logs the exact stripped characters and their Unicode hex codes.</li>
+      <li><strong>Step 3 — Whitespace Polish:</strong> Fixes spacing around converted commas, collapses double spaces, and trims excessive blank lines.</li>
     </ul>
   </details>
 
   <textarea id="box" placeholder="Paste your AI-generated text here..."></textarea>
   
-  <div>
+  <div class="controls">
     <button class="primary" onclick="cleanText()">Clean Text</button>
     <button onclick="copyText()">Copy Result</button>
     <span id="status"></span>
+    <label class="toggle" title="Keep international letters like ä, ö, ü, ß, é, ñ">
+      <input type="checkbox" id="allowAccents" checked>
+      Allow accented letters (ä, é, ß)
+    </label>
   </div>
 
   <div id="report">
@@ -51,10 +57,10 @@
   <script>
     function cleanText() {
       const box = document.getElementById('box');
+      const allowAccents = document.getElementById('allowAccents').checked;
       let text = box.value;
       const results = [];
 
-      // Helper to apply regex, count matches, and log if > 0
       function applyRule(regex, replacement, label) {
         const matches = text.match(regex);
         if (matches && matches.length > 0) {
@@ -63,29 +69,89 @@
         }
       }
 
-      // 1. Invisible characters
-      applyRule(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '', 'Invisible Unicode characters removed');
+      // =========================================================
+      // STAGE 1: RESCUE & NORMALIZE USEFUL CHARACTERS
+      // =========================================================
 
-      // 2. Non-breaking spaces, tabs & special spaces
-      applyRule(/[\t\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ', 'Tabs & special/non-breaking spaces converted');
-
-      // 3. Smart quotes & apostrophes
-      applyRule(/[\u2018\u2019\u201C\u201D]/g, (m) => (m === '\u2018' || m === '\u2019') ? "'" : '"', 'Curly quotes/apostrophes straightened');
-
-      // 4. Dashes (replaced with commas) & ellipsis
-      applyRule(/\s*[\u2014\u2013]\s*/g, ', ', 'Em/en-dashes (— –) replaced with commas');
+      applyRule(/\r\n|[\r\u0085\u2028\u2029]/g, '\n', 'Line endings normalized');
+      applyRule(/[\t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ', 'Tabs & special spaces converted to standard spaces');
+      applyRule(/[\u2018\u2019\u201A\u201B\u2032\u2039\u203A]/g, "'", 'Curly single quotes straightened');
+      applyRule(/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g, '"', 'Curly double quotes straightened');
+      applyRule(/[ \t]*[\u2012\u2013\u2014\u2015][ \t]*/g, ', ', 'Em/en-dashes replaced with commas');
+      applyRule(/[\u2010\u2011\u2212]/g, '-', 'Special hyphens/minus signs normalized');
       applyRule(/\u2026/g, '...', 'Ellipsis symbols (…) expanded');
+      applyRule(/[\u2022\u2023\u25E6\u2043\u2219\u25AA\u25CF]/g, '-', 'Unicode bullets converted to hyphens');
+      applyRule(/[\u2192\u2794\u279C\u27A1]/g, '->', 'Unicode arrows converted to ASCII');
 
-      // 5. Emojis & pictographs
-      applyRule(/[\p{Extended_Pictographic}\uFE0F]/gu, '', 'Emojis removed');
+      // =========================================================
+      // STAGE 2: STRICT ALLOWLIST PURGE WITH EXACT CHARACTER LOGGING
+      // =========================================================
 
-      // 6. Extra spaces & blank lines
-      applyRule(/ {2,}/g, ' ', 'Extra horizontal spaces collapsed');
+      text = text.normalize('NFC');
+
+      const allowlistRegex = allowAccents
+        ? /[^\x20-\x7E\n\p{L}]/gu
+        : /[^\x20-\x7E\n]/g;
+
+      // Segment text into visual graphemes so compound emojis stay together
+      const segmenter = new Intl.Segmenter('en', { granularity: 'grapheme' });
+      const strippedMap = new Map();
+      let strippedCount = 0;
+      let cleanedOutput = '';
+
+      for (const { segment } of segmenter.segment(text)) {
+        // Test if the grapheme contains any non-allowlisted character
+        allowlistRegex.lastIndex = 0;
+        if (allowlistRegex.test(segment)) {
+          strippedCount++;
+          strippedMap.set(segment, (strippedMap.get(segment) || 0) + 1);
+        } else {
+          cleanedOutput += segment;
+        }
+      }
+
+      text = cleanedOutput;
+
+      if (strippedCount > 0) {
+        const details = [];
+        for (const [char, count] of strippedMap.entries()) {
+          details.push({ display: formatCharLabel(char), count });
+        }
+        results.push({
+          label: 'Non-allowlisted characters stripped',
+          count: strippedCount,
+          details
+        });
+      }
+
+      // =========================================================
+      // STAGE 3: WHITESPACE & PUNCTUATION POLISH
+      // =========================================================
+
+      applyRule(/ ,/g, ',', 'Stray spaces before commas fixed');
+      applyRule(/,{2,}/g, ',', 'Duplicate commas collapsed');
+      applyRule(/ {2,}/g, ' ', 'Multiple consecutive spaces collapsed');
+      applyRule(/ +\n/g, '\n', 'Trailing spaces before newlines removed');
       applyRule(/\n{3,}/g, '\n\n', 'Excessive blank lines trimmed');
 
       box.value = text.trim();
       showStatus('Cleaned!');
       renderReport(results);
+    }
+
+    // Formats each stripped character into a readable label + Unicode hex code
+    function formatCharLabel(char) {
+      const codePoints = Array.from(char)
+        .map(c => 'U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
+        .join(' ');
+
+      // Check if the character is invisible/control/format/combining mark
+      const isInvisible = /^[\p{C}\p{Z}\p{M}]+$/u.test(char);
+
+      if (isInvisible) {
+        return `[invisible] (${codePoints})`;
+      }
+      return `${char} (${codePoints})`;
     }
 
     function renderReport(results) {
@@ -107,6 +173,21 @@
       results.forEach(item => {
         const li = document.createElement('li');
         li.textContent = `${item.label}: ${item.count}`;
+
+        // Render nested breakdown of exact stripped characters if present
+        if (item.details && item.details.length > 0) {
+          const subUl = document.createElement('ul');
+          item.details.forEach(detail => {
+            const subLi = document.createElement('li');
+            const code = document.createElement('code');
+            code.textContent = detail.display;
+            subLi.appendChild(code);
+            subLi.appendChild(document.createTextNode(` × ${detail.count}`));
+            subUl.appendChild(subLi);
+          });
+          li.appendChild(subUl);
+        }
+
         list.appendChild(li);
       });
     }
