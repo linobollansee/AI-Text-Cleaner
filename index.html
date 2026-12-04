@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Text Cleaner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+    h2 { margin-bottom: 0.25rem; }
+    .subtitle { color: #555; margin-top: 0; margin-bottom: 1rem; font-size: 15px; }
+    details { background: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; padding: 10px 14px; margin-bottom: 1rem; font-size: 14px; }
+    summary { cursor: pointer; font-weight: 600; }
+    details ul { margin: 8px 0 4px 0; padding-left: 20px; }
+    textarea { width: 100%; height: 220px; padding: 10px; box-sizing: border-box; font-size: 15px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 6px; }
+    button { padding: 10px 18px; font-size: 15px; cursor: pointer; margin-right: 8px; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
+    button.primary { background: #111; color: #fff; border-color: #111; }
+    #status { color: #198754; font-weight: 600; margin-left: 8px; }
+    #report { margin-top: 1.25rem; padding: 14px; background: #f1f8f5; border: 1px solid #badbcc; border-radius: 6px; display: none; font-size: 14px; }
+    #report h3 { margin: 0 0 8px 0; font-size: 15px; color: #0f5132; }
+    #report ul { margin: 0; padding-left: 20px; }
+  </style>
+</head>
+<body>
+
+  <h2>AI Text Cleaner</h2>
+  <p class="subtitle">Paste AI-generated text below to strip hidden tracking characters, emojis, and smart punctuation.</p>
+
+  <details>
+    <summary>What does this cleaner fix?</summary>
+    <ul>
+      <li><strong>Invisible Unicode characters:</strong> Removes zero-width spaces, word joiners, soft hyphens, and byte-order marks (BOMs).</li>
+      <li><strong>Special spaces &amp; tabs:</strong> Converts tab characters, non-breaking spaces, and unusual Unicode spaces into standard spaces.</li>
+      <li><strong>Smart quotes &amp; punctuation:</strong> Replaces curly quotes (<code>“ ” ‘ ’</code>) and ellipsis symbols (<code>…</code>) with plain ASCII characters, and replaces em/en-dashes (<code>— –</code>) with commas (<code>,</code>).</li>
+      <li><strong>Emojis:</strong> Automatically strips emojis, pictographs, and variation selectors.</li>
+      <li><strong>Extra whitespace:</strong> Collapses multiple consecutive spaces and excessive blank lines.</li>
+    </ul>
+  </details>
+
+  <textarea id="box" placeholder="Paste your AI-generated text here..."></textarea>
+  
+  <div>
+    <button class="primary" onclick="cleanText()">Clean Text</button>
+    <button onclick="copyText()">Copy Result</button>
+    <span id="status"></span>
+  </div>
+
+  <div id="report">
+    <h3 id="report-title"></h3>
+    <ul id="report-list"></ul>
+  </div>
+
+  <script>
+    function cleanText() {
+      const box = document.getElementById('box');
+      let text = box.value;
+      const results = [];
+
+      // Helper to apply regex, count matches, and log if > 0
+      function applyRule(regex, replacement, label) {
+        const matches = text.match(regex);
+        if (matches && matches.length > 0) {
+          results.push({ label, count: matches.length });
+          text = text.replace(regex, replacement);
+        }
+      }
+
+      // 1. Invisible characters
+      applyRule(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '', 'Invisible Unicode characters removed');
+
+      // 2. Non-breaking spaces, tabs & special spaces
+      applyRule(/[\t\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ', 'Tabs & special/non-breaking spaces converted');
+
+      // 3. Smart quotes & apostrophes
+      applyRule(/[\u2018\u2019\u201C\u201D]/g, (m) => (m === '\u2018' || m === '\u2019') ? "'" : '"', 'Curly quotes/apostrophes straightened');
+
+      // 4. Dashes (replaced with commas) & ellipsis
+      applyRule(/\s*[\u2014\u2013]\s*/g, ', ', 'Em/en-dashes (— –) replaced with commas');
+      applyRule(/\u2026/g, '...', 'Ellipsis symbols (…) expanded');
+
+      // 5. Emojis & pictographs
+      applyRule(/[\p{Extended_Pictographic}\uFE0F]/gu, '', 'Emojis removed');
+
+      // 6. Extra spaces & blank lines
+      applyRule(/ {2,}/g, ' ', 'Extra horizontal spaces collapsed');
+      applyRule(/\n{3,}/g, '\n\n', 'Excessive blank lines trimmed');
+
+      box.value = text.trim();
+      showStatus('Cleaned!');
+      renderReport(results);
+    }
+
+    function renderReport(results) {
+      const reportBox = document.getElementById('report');
+      const title = document.getElementById('report-title');
+      const list = document.getElementById('report-list');
+
+      list.innerHTML = '';
+      reportBox.style.display = 'block';
+
+      if (results.length === 0) {
+        title.textContent = 'No artifacts found — your text is already clean!';
+        return;
+      }
+
+      const total = results.reduce((sum, item) => sum + item.count, 0);
+      title.textContent = `Cleaned ${total} artifact${total === 1 ? '' : 's'} in total:`;
+
+      results.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = `${item.label}: ${item.count}`;
+        list.appendChild(li);
+      });
+    }
+
+    function copyText() {
+      const box = document.getElementById('box');
+      navigator.clipboard.writeText(box.value);
+      showStatus('Copied to clipboard!');
+    }
+
+    function showStatus(msg) {
+      const status = document.getElementById('status');
+      status.textContent = msg;
+      setTimeout(() => status.textContent = '', 2000);
+    }
+  </script>
+
+</body>
+</html>
